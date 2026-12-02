@@ -1,0 +1,74 @@
+version: 2.1
+
+# Segundo servicio de CI en la nube: construye, prueba y publica las imagenes en GHCR.
+# Variables que se guardan en CircleCI (nunca en el codigo): GHCR_USER y GHCR_TOKEN.
+
+jobs:
+  build-test-publish:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
+    environment:
+      COMPOSE: docker compose -p licorera_ci -f docker-compose.yml -f docker-compose.ci.yml
+    steps:
+      - checkout
+
+      - run:
+          name: Preparar entorno y etiqueta de las imagenes
+          command: |
+            cp .env.example .env
+            echo "export IMAGE_TAG=${CIRCLE_BUILD_NUM}-${CIRCLE_SHA1:0:7}" >> "$BASH_ENV"
+            docker version
+            docker compose version
+
+      - run:
+          name: Validar el compose y construir las imagenes
+          command: |
+            $COMPOSE config --quiet
+            $COMPOSE build
+            docker images --filter "reference=licorera*"
+
+      - run:
+          name: Levantar los contenedores y probar la comunicacion web-db
+          command: |
+            $COMPOSE up -d --wait --wait-timeout 180
+            $COMPOSE ps
+            BUILD_NUMBER="$CIRCLE_BUILD_NUM" bash tests/test_comunicacion.sh
+
+      - run:
+          name: Publicar las imagenes en GitHub Container Registry (solo rama main)
+          command: |
+            if [ "$CIRCLE_BRANCH" != "main" ]; then
+              echo "Rama $CIRCLE_BRANCH: no se publica"
+              exit 0
+            fi
+            if [ -z "$GHCR_USER" ] || [ -z "$GHCR_TOKEN" ]; then
+              echo "GHCR_USER o GHCR_TOKEN no estan definidos: no se publica"
+              exit 0
+            fi
+            OWNER="$(echo "$GHCR_USER" | tr '[:upper:]' '[:lower:]')"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            for par in "licorera_ci-web:licorera-web" "licorera-db-ci:licorera-db"; do
+              origen="${par%%:*}"
+              destino="${par##*:}"
+              docker tag "$origen:$IMAGE_TAG" "ghcr.io/$OWNER/$destino:$IMAGE_TAG"
+              docker tag "$origen:$IMAGE_TAG" "ghcr.io/$OWNER/$destino:latest"
+              docker push "ghcr.io/$OWNER/$destino:$IMAGE_TAG"
+              docker push "ghcr.io/$OWNER/$destino:latest"
+            done
+
+      - run:
+          name: Guardar registros y limpiar
+          when: always
+          command: |
+            $COMPOSE logs --no-color > compose.log 2>&1 || true
+            $COMPOSE down -v --remove-orphans || true
+            rm -f .env
+
+      - store_artifacts:
+          path: compose.log
+
+workflows:
+  ci:
+    jobs:
+      - build-test-publish
