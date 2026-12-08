@@ -4,7 +4,7 @@ Todos los cambios importantes de Licorera JP se registran en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [1.2.0] - 2026-12-08
 
 Cambios de la entrega final.
 
@@ -42,6 +42,6 @@ Entrega 1: aplicación en dos contenedores con Docker Compose.
 - `README.md`, `.gitignore` y `.env.example`; las contraseñas viven en `.env`, que no se sube al repositorio (`f9f87e9`).
 - Flujo de GitHub Actions que construye y prueba en cada push y pull request (`7531e8d`).
 
-[Sin publicar]: https://github.com/Andres-047Prueba/licorera-docker/compare/v1.1.0...HEAD
+[1.2.0]: https://github.com/Andres-047Prueba/licorera-docker/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Andres-047Prueba/licorera-docker/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Andres-047Prueba/licorera-docker/releases/tag/v1.0.0
